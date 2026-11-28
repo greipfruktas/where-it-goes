@@ -67,7 +67,8 @@ function loadCategories() {
       .map((category, index) => ({
         name: String(category.name).trim(),
         emoji: String(category.emoji || defaultCategories[index]?.emoji || "✨").trim() || "✨",
-        color: category.color || defaultCategories[index]?.color || "#e8e9e5"
+        color: category.color || defaultCategories[index]?.color || "#e8e9e5",
+        archived: category.archived === true
       }));
     return normalized.length ? normalized : [...defaultCategories];
   } catch {
@@ -84,8 +85,12 @@ function loadStyle() {
   }
 }
 
+function activeCategories() {
+  return categories.filter(({ archived }) => !archived);
+}
+
 function normalizeImportRules(value, availableCategories = categories) {
-  const names = new Set((availableCategories || []).map(({ name }) => name));
+  const names = new Set((availableCategories || []).filter(({ archived }) => !archived).map(({ name }) => name));
   return (Array.isArray(value) ? value : []).filter((rule) =>
     typeof rule?.merchantKey === "string" && rule.merchantKey.trim()
     && typeof rule.category === "string" && names.has(rule.category)
@@ -152,7 +157,7 @@ function replacePersonalSnapshot(snapshot = {}) {
   categories = recoverPersonalCategories(snapshot.categories, expenses);
   selectedStyle = styleOptions[snapshot.style] ? snapshot.style : "pocket";
   importRules = normalizeImportRules(clonePersonalValue(snapshot.importRules || []), categories);
-  selectedCategory = categories.some((category) => category.name === selectedCategory) ? selectedCategory : categories[0]?.name || "Other";
+  if (!activeCategories().some(({ name }) => name === selectedCategory)) selectedCategory = activeCategories()[0]?.name || "";
   selectedLabels = [];
   expandedBreakdownCategories = new Set();
   persistCategories();
@@ -165,6 +170,7 @@ function replacePersonalSnapshot(snapshot = {}) {
 }
 
 globalThis.whereItGoesPersonalData = {
+  activeCategories: () => clonePersonalValue(activeCategories()),
   snapshot: personalSnapshot,
   replaceSnapshot: replacePersonalSnapshot,
   useNamespace(namespace, snapshot) {
@@ -203,7 +209,7 @@ globalThis.whereItGoesPersonalData = {
 function validateImportedExpense(expense) {
   if (!expense || typeof expense.id !== "string" || !expense.id.trim()) throw new Error("Expense ID is invalid");
   if (!Number.isFinite(Number(expense.amount)) || Number(expense.amount) <= 0) throw new Error("Expense amount is invalid");
-  if (!categories.some(({ name }) => name === expense.category)) throw new Error("Expense category is invalid");
+  if (!categories.some(({ name, archived }) => name === expense.category && !archived)) throw new Error("Expense category is invalid");
   if (!Array.isArray(expense.labels) || expense.labels.some((label) => !labels.includes(label))) throw new Error("Expense labels are invalid");
   const percent = Number(expense.reimbursementPercent);
   if (!Number.isFinite(percent) || percent < 0 || percent > 100) throw new Error("Expense reimbursement is invalid");
@@ -304,10 +310,10 @@ function yourShare(expense) {
   return expense.amount - amountComingBack(expense);
 }
 
-function initChoices() {
-  $("#categoryChoices").innerHTML = categories.map(({ name, emoji }) => `
-    <button class="choice${name === selectedCategory ? " selected" : ""}" type="button" data-category="${name}">
-      <span class="emoji">${emoji}</span><span>${name}</span>
+function initChoices(existingCategory) {
+  $("#categoryChoices").innerHTML = categories.filter(({ name, archived }) => !archived || name === existingCategory).map(({ name, emoji }) => `
+    <button class="choice${name === selectedCategory ? " selected" : ""}" type="button" data-category="${escapeHTML(name)}">
+      <span class="emoji">${escapeHTML(emoji)}</span><span>${escapeHTML(name)}</span>
     </button>`).join("");
   $("#labelChoices").innerHTML = labels.map((label) => `
     <button class="label-choice" type="button" data-label="${label}">${label}</button>`).join("");
@@ -354,11 +360,11 @@ function categoryTotals(monthly, total) {
   const totals = monthly.reduce((map, expense) => {
     map[expense.category] = (map[expense.category] || 0) + yourShare(expense);
     return map;
-  }, {});
+  }, Object.create(null));
   const expensesByCategory = monthly.reduce((map, expense) => {
     map[expense.category] = [...(map[expense.category] || []), expense];
     return map;
-  }, {});
+  }, Object.create(null));
   return Object.entries(totals)
     .sort((a, b) => b[1] - a[1])
     .map(([name, amount]) => ({
@@ -394,7 +400,7 @@ function breakdownMarkup(monthly, total, expandedCategories) {
     const expanded = expandedCategories.has(name);
     return `<div class="breakdown-group${expanded ? " open" : ""}">
       <button class="breakdown-row" type="button" data-breakdown-category="${escapeHTML(name)}" aria-expanded="${expanded}">
-        <div class="category-icon" style="background:${category.color}">${category.emoji}</div>
+        <div class="category-icon" style="background:${category.color}">${escapeHTML(category.emoji)}</div>
         <div class="breakdown-copy"><strong>${escapeHTML(name)}</strong><div class="progress"><span style="width:${percent}%"></span></div></div>
         <div class="breakdown-amount"><strong>${money.format(amount)}</strong><span>${percent}% · ${expenses.length} item${expenses.length === 1 ? "" : "s"}</span></div>
         <span class="breakdown-chevron" aria-hidden="true">⌄</span>
@@ -413,7 +419,7 @@ function expenseMarkup(expense) {
   const percentBack = reimbursementPercent(expense);
   const detail = [expense.category, ...(expense.labels || []), formatDate(expense.date)].join(" · ");
   return `<button class="expense-item" data-expense-id="${expense.id}">
-    <span class="category-icon" style="background:${category.color}">${category.emoji}</span>
+    <span class="category-icon" style="background:${category.color}">${escapeHTML(category.emoji)}</span>
     <span class="expense-main"><strong>${escapeHTML(expense.note || expense.category)}</strong><span>${escapeHTML(detail)}</span></span>
     <span class="expense-price"><strong>${money.format(expense.amount)}</strong><span>${percentBack ? `${money.format(yourShare(expense))} yours` : "Paid"}</span></span>
   </button>`;
@@ -451,7 +457,8 @@ function openSheet(expense = null) {
   $("#dateInput").value = expense?.date || localDateString();
   $("#amountInput").value = expense ? expense.amount.toFixed(2) : "";
   $("#noteInput").value = expense?.note || "";
-  selectedCategory = expense?.category || "Food";
+  selectedCategory = expense?.category || categories.find(({ archived }) => !archived)?.name || "";
+  initChoices(expense?.category);
   selectedLabels = [...(expense?.labels || [])];
   selectedReimbursementPercent = reimbursementPercent(expense || {});
   $("#customReimbursementInput").value = selectedReimbursementPercent && ![50, 100].includes(selectedReimbursementPercent) ? selectedReimbursementPercent : 25;
@@ -469,13 +476,17 @@ function closeSheet() {
   document.body.style.overflow = "";
 }
 
-function openGroupsSheet() {
-  $("#groupsList").innerHTML = categories.map((category, index) => `
-    <label class="group-edit-row">
+function categoryEditRow(category, index) {
+  return `
+    <div class="group-edit-row" data-category-row>
       <input class="group-icon-input" data-group-emoji="${index}" maxlength="4" value="${escapeHTML(category.emoji)}" aria-label="${escapeHTML(category.name)} icon" />
       <input class="group-name-input" data-group-name="${index}" maxlength="24" value="${escapeHTML(category.name)}" aria-label="${escapeHTML(category.name)} name" />
-    </label>
-  `).join("");
+      <label class="category-archive"><input type="checkbox" data-archive-category aria-label="Archive ${escapeHTML(category.name || "new category")}"${category.archived ? " checked" : ""} /> Archive</label>
+    </div>`;
+}
+
+function openGroupsSheet() {
+  $("#groupsList").innerHTML = categories.map(categoryEditRow).join("");
   $("#groupsSheet").hidden = false;
   document.body.style.overflow = "hidden";
 }
@@ -486,14 +497,20 @@ function closeGroupsSheet() {
 }
 
 function saveGroups() {
-  const nextCategories = categories.map((category, index) => ({
-    ...category,
-    name: document.querySelector(`[data-group-name="${index}"]`).value.trim(),
-    emoji: document.querySelector(`[data-group-emoji="${index}"]`).value.trim() || "✨"
-  }));
-  if (nextCategories.some((category) => !category.name)) { showToast("Group name needed"); return; }
+  const nextCategories = [...$("#groupsList").querySelectorAll("[data-category-row]")].map((row, index) => {
+    const previous = categories[index];
+    const archived = row.querySelector("[data-archive-category]").checked;
+    return {
+      color: previous?.color || defaultCategories[index % defaultCategories.length].color,
+      name: archived && previous ? previous.name : row.querySelector("[data-group-name]").value.trim(),
+      emoji: archived && previous ? previous.emoji : row.querySelector("[data-group-emoji]").value.trim() || "✨",
+      archived
+    };
+  }).filter((category, index) => index < categories.length || category.name);
+  if (!nextCategories.some(({ archived }) => !archived)) { showToast("Keep at least one active category"); return; }
+  if (nextCategories.some((category) => !category.name)) { showToast("Category name needed"); return; }
   const lowerNames = nextCategories.map((category) => category.name.toLowerCase());
-  if (new Set(lowerNames).size !== lowerNames.length) { showToast("Group names must be unique"); return; }
+  if (new Set(lowerNames).size !== lowerNames.length) { showToast("Category names must be unique"); return; }
 
   const oldCategories = categories;
   ({ categories, expenses, selectedCategory, expandedCategories: expandedBreakdownCategories } = applyCategoryChanges({
@@ -502,6 +519,7 @@ function saveGroups() {
     selectedCategory,
     expandedCategories: expandedBreakdownCategories
   }, nextCategories));
+  if (!activeCategories().some(({ name }) => name === selectedCategory)) selectedCategory = activeCategories()[0]?.name || "";
   const renameMap = new Map(oldCategories.map((category, index) => [category.name, nextCategories[index]?.name || category.name]));
   importRules = normalizeImportRules(importRules.map((rule) => ({ ...rule, category: renameMap.get(rule.category) || rule.category })), categories);
 
@@ -513,7 +531,7 @@ function saveGroups() {
   updateChoices();
   render();
   closeGroupsSheet();
-  showToast("Groups updated");
+  showToast("Categories updated");
 }
 
 function updateChoices() {
@@ -622,6 +640,12 @@ $("#manageGroupsButton").addEventListener("click", openGroupsSheet);
 $("#closeGroupsSheet").addEventListener("click", closeGroupsSheet);
 $("#groupsSheet").addEventListener("click", (event) => { if (event.target === event.currentTarget) closeGroupsSheet(); });
 $("#saveGroupsButton").addEventListener("click", saveGroups);
+$("#addCategoryButton").addEventListener("click", () => {
+  const list = $("#groupsList");
+  const index = list.querySelectorAll("[data-category-row]").length;
+  list.insertAdjacentHTML("beforeend", categoryEditRow({ name: "", emoji: "✨" }, index));
+  list.querySelector(`[data-group-name="${index}"]`)?.focus();
+});
 $("#categoryChoices").addEventListener("click", (event) => {
   const button = event.target.closest("[data-category]");
   if (button) { selectedCategory = button.dataset.category; updateChoices(); }
@@ -656,6 +680,10 @@ $("#expenseForm").addEventListener("submit", (event) => {
   const amount = Number.parseFloat($("#amountInput").value);
   if (!amount || amount <= 0) { showToast("Enter an amount first"); return; }
   const id = $("#expenseId").value;
+  if (!categories.some(({ name, archived }) => name === selectedCategory && !archived)
+      && !(id && expenses.some((item) => item.id === id && item.category === selectedCategory))) {
+    showToast("Choose a category"); return;
+  }
   const entry = {
     id: id || crypto.randomUUID(), amount, category: selectedCategory, labels: selectedLabels, reimbursementPercent: selectedReimbursementPercent,
     date: $("#dateInput").value, note: $("#noteInput").value.trim(), createdAt: id ? expenses.find((item) => item.id === id)?.createdAt : Date.now()

@@ -27,7 +27,7 @@ export function createImportController({
     const sheetScrollTop = root.querySelector?.(".import-sheet")?.scrollTop || 0;
     const snapshot = personalData.snapshot();
     const visible = state?.rows ? { ...state, summary: reviewSummary(state) } : state;
-    renderImportSheet(root, visible, snapshot.categories || []);
+    renderImportSheet(root, visible, (snapshot.categories || []).filter(({ archived }) => !archived));
     root.scrollTop = rootScrollTop;
     const nextSheet = root.querySelector?.(".import-sheet");
     if (nextSheet) nextSheet.scrollTop = sheetScrollTop;
@@ -66,7 +66,7 @@ export function createImportController({
       if (request !== generation) return null;
       const parsed = parseWorkbook(buffer, XLSX);
       const snapshot = personalData.snapshot();
-      state = await createState({ ...parsed, categories: snapshot.categories || [], learnedRules: snapshot.importRules || [], existingExpenses: snapshot.expenses || [], digest });
+      state = await createState({ ...parsed, categories: (snapshot.categories || []).filter(({ archived }) => !archived), learnedRules: snapshot.importRules || [], existingExpenses: snapshot.expenses || [], digest });
       if (request !== generation) return null;
       state = { ...state, filename: name };
       root.hidden = false;

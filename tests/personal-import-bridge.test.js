@@ -47,6 +47,23 @@ assert.deepEqual(plain(bridge.snapshot().importRules), [{ merchantKey: "BUS", ca
 assert.match(values.get("where-it-goes-personal-cache-v2:user-a"), /BUS/);
 
 bridge.useNamespace("guest", { expenses: [], categories: [{ name: "Food", emoji: "🥑", color: "#eee" }], style: "pocket", importRules: [{ merchantKey: "CAFE", category: "Food", updatedAt: 30 }] });
-sandbox.document.querySelector = (selector) => selector.includes("group-name") ? { value: "Groceries" } : selector.includes("group-emoji") ? { value: "🛒" } : element();
+let rows = [
+  { querySelector: (selector) => selector.includes("group-name") ? { value: "Groceries" } : selector.includes("group-emoji") ? { value: "🛒" } : { checked: false } }
+];
+sandbox.document.querySelector = (selector) => selector === "#groupsList" ? { querySelectorAll: () => rows } : element();
 sandbox.__saveGroups();
 assert.deepEqual(JSON.parse(values.get("where-it-goes-import-rules-v1")), [{ merchantKey: "CAFE", category: "Groceries", updatedAt: 30 }]);
+bridge.commitImportBatch({ expenses: [{ ...valid, category: "Groceries" }] });
+rows = [
+  { querySelector: (selector) => selector.includes("archive") ? { checked: true } : { value: "Ignored" } },
+  { querySelector: (selector) => selector.includes("group-name") ? { value: "Pets" } : selector.includes("group-emoji") ? { value: "🐾" } : { checked: false } }
+];
+sandbox.__saveGroups();
+assert.equal(bridge.snapshot().expenses[0].category, "Groceries");
+assert.equal(bridge.snapshot().categories[0].emoji, "🛒");
+assert.equal(bridge.snapshot().categories[0].archived, true);
+assert.deepEqual(plain(bridge.activeCategories()).map(({ name }) => name), ["Pets"]);
+assert.throws(() => bridge.commitImportBatch({ expenses: [{ ...valid, category: "Groceries" }] }), /category/i);
+const reloaded = vm.createContext({ ...sandbox });
+vm.runInContext(source, reloaded);
+assert.deepEqual(plain(reloaded.whereItGoesPersonalData.activeCategories()).map(({ name }) => name), ["Pets"]);

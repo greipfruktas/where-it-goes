@@ -58,6 +58,10 @@ sandbox.whereItGoesPersonalData.useNamespace("user-empty-categories", {
   style: "pocket"
 });
 const recoveredCategoryNames = sandbox.whereItGoesPersonalData.snapshot().categories.map(({ name }) => name);
+const archived = { name: "Old travel", emoji: "🚲", color: "#eee", archived: true };
+sandbox.whereItGoesPersonalData.replaceSnapshot({ categories: [archived, { name: "Pets", emoji: "🐾" }] });
+assert.equal(sandbox.whereItGoesPersonalData.snapshot().categories[0].archived, true);
+assert.deepEqual(Array.from(sandbox.whereItGoesPersonalData.activeCategories(), ({ name }) => name), ["Pets"]);
 assert.ok(recoveredCategoryNames.includes("Food"), "an empty stored category list should restore the standard choices");
 assert.ok(recoveredCategoryNames.includes("Travel"), "categories used by older expenses should remain selectable");
 

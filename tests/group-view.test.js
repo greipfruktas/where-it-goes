@@ -57,8 +57,9 @@ const settlementMembers = [
   { user_id: "c", status: "removed", profiles: { display_name: "C" } }
 ];
 const settlements = renderSettlementSuggestions({ a: 500, b: -200, c: -300 }, settlementMembers, "EUR");
-assert.match(settlements, /C owes A €3\.00/);
-assert.match(settlements, /B owes A €2\.00/);
+const euros = new Intl.NumberFormat(undefined, { style: "currency", currency: "EUR" });
+assert.ok(settlements.includes(`C owes A ${euros.format(3)}`));
+assert.ok(settlements.includes(`B owes A ${euros.format(2)}`));
 assert.match(settlements, /data-repayment-payer="c"/);
 assert.match(renderSettlementSuggestions({ a: 0, b: 0 }, settlementMembers, "EUR"), /All settled/);
 

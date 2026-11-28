@@ -5,7 +5,7 @@ const html = fs.readFileSync(new URL("../index.html", import.meta.url), "utf8");
 const css = fs.readFileSync(new URL("../styles.css", import.meta.url), "utf8");
 const js = fs.readFileSync(new URL("../app.js", import.meta.url), "utf8");
 
-assert.match(html, /href="styles\.css\?v=32"/, "theme release should bypass stale installed-app CSS caches");
+assert.match(html, /href="styles\.css\?v=33"/, "theme release should bypass stale installed-app CSS caches");
 assert.match(css, /:root\s*\{[^}]*background:\s*transparent/s, "the root canvas must let the active body theme fill the top margin");
 assert.doesNotMatch(css, /:root\s*\{[^}]*background:\s*var\(--paper\)/s, "the root canvas must not stay locked to Style A");
 

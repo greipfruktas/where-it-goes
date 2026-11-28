@@ -10,7 +10,7 @@
     <title>Where It Goes</title>
     <link rel="manifest" href="manifest.webmanifest" />
     <link rel="apple-touch-icon" href="icons/icon-180.png" />
-    <link rel="stylesheet" href="styles.css?v=32" />
+    <link rel="stylesheet" href="styles.css?v=33" />
   </head>
   <body>
     <div id="appModeSwitch" class="app-mode-switch" role="group" aria-label="Choose expense mode">
@@ -164,7 +164,7 @@
           <fieldset>
             <div class="fieldset-heading">
               <legend>Category</legend>
-              <button id="manageGroupsButton" type="button" class="text-button">Edit groups</button>
+              <button id="manageGroupsButton" type="button" class="text-button">Edit categories</button>
             </div>
             <div id="categoryChoices" class="choice-grid"></div>
           </fieldset>
@@ -218,14 +218,15 @@
         <div class="sheet-handle"></div>
         <div class="sheet-header">
           <div>
-            <p class="eyebrow">GROUPS</p>
-            <h2 id="groupsTitle">Edit groups</h2>
+            <p class="eyebrow">PERSONAL</p>
+            <h2 id="groupsTitle">Edit categories</h2>
           </div>
           <button id="closeGroupsSheet" class="close-button" aria-label="Close">×</button>
         </div>
-        <p class="sheet-note">Change the name or emoji. Existing expenses move with the renamed group.</p>
+        <p class="sheet-note">Archived categories stay on past expenses but are hidden from new entries and imports.</p>
         <div id="groupsList" class="groups-list"></div>
-        <button id="saveGroupsButton" type="button" class="save-button full-width-button">Save groups</button>
+        <button id="addCategoryButton" type="button" class="text-button">+ Add category</button>
+        <button id="saveGroupsButton" type="button" class="save-button full-width-button">Save categories</button>
       </section>
     </div>
 
