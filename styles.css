@@ -363,7 +363,18 @@ legend span, .form-row em { color: var(--muted); font-size: 11px; font-style: no
 .group-edit-row .category-archive { display: flex; align-items: center; gap: 4px; min-height: 44px; font-size: .8rem; }
 .group-edit-row .category-archive input { width: 17px; height: 17px; margin: 0; }
 #addCategoryButton { min-height: 44px; }
-.group-icon-input { padding: 0; text-align: center; font-size: 24px; }
+.category-icon-picker[open] { display: contents; }
+.category-icon-picker summary, .category-icon-options button {
+  display: grid; place-items: center; min-height: 44px; padding: 0;
+  border: 1px solid currentColor; border-radius: 12px;
+  background: transparent; color: inherit; font-size: 22px; cursor: pointer;
+}
+.category-icon-picker summary::-webkit-details-marker { display: none; }
+.category-icon-options {
+  grid-column: 1 / -1; grid-row: 2; display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(44px, 1fr)); gap: 6px;
+}
+.category-icon-options button[aria-pressed="true"] { outline: 2px solid currentColor; outline-offset: -3px; }
 .group-name-input { width: 100%; padding: 0 13px; }
 .full-width-button { width: 100%; margin-top: 22px; }
 .toast { position: fixed; z-index: 50; left: 50%; bottom: 105px; transform: translate(-50%, 20px); padding: 11px 17px; border-radius: 999px; background: var(--ink); color: white; box-shadow: var(--shadow); font-size: 12px; font-weight: 800; opacity: 0; pointer-events: none; transition: .2s ease; }

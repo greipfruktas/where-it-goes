@@ -476,10 +476,22 @@ function closeSheet() {
   document.body.style.overflow = "";
 }
 
+const categoryIcons = ["🥑", "🏡", "🚲", "🧾", "🛍️", "🩹", "🎟️", "✨", "🍔", "☕", "🛒", "🚗", "🚌", "✈️", "⛽", "🐾", "🎁", "📚", "💻", "📱", "💡", "💊", "🎮", "🏋️", "👕", "💰", "🧳", "🛠️"];
+
+function categoryIcon(value) {
+  return /^(?:\p{Extended_Pictographic}\uFE0F?\p{Emoji_Modifier}?)(?:\u200D\p{Extended_Pictographic}\uFE0F?\p{Emoji_Modifier}?)*$/u.test(value) ? value : "✨";
+}
+
 function categoryEditRow(category, index) {
+  const icon = categoryIcon(category.emoji);
+  const icons = categoryIcons.includes(icon) ? categoryIcons : [icon, ...categoryIcons];
   return `
     <div class="group-edit-row" data-category-row>
-      <input class="group-icon-input" data-group-emoji="${index}" maxlength="4" value="${escapeHTML(category.emoji)}" aria-label="${escapeHTML(category.name)} icon" />
+      <details class="category-icon-picker">
+        <summary aria-label="Choose icon for ${escapeHTML(category.name || "new category")}">${icon}</summary>
+        <div class="category-icon-options">${icons.map((option) => `<button type="button" data-category-icon="${option}" aria-label="Use ${option}" aria-pressed="${option === icon}">${option}</button>`).join("")}</div>
+        <input type="hidden" data-group-emoji="${index}" value="${icon}" />
+      </details>
       <input class="group-name-input" data-group-name="${index}" maxlength="24" value="${escapeHTML(category.name)}" aria-label="${escapeHTML(category.name)} name" />
       <label class="category-archive"><input type="checkbox" data-archive-category aria-label="Archive ${escapeHTML(category.name || "new category")}"${category.archived ? " checked" : ""} /> Archive</label>
     </div>`;
@@ -503,7 +515,7 @@ function saveGroups() {
     return {
       color: previous?.color || defaultCategories[index % defaultCategories.length].color,
       name: archived && previous ? previous.name : row.querySelector("[data-group-name]").value.trim(),
-      emoji: archived && previous ? previous.emoji : row.querySelector("[data-group-emoji]").value.trim() || "✨",
+      emoji: archived && previous ? previous.emoji : categoryIcon(row.querySelector("[data-group-emoji]").value),
       archived
     };
   }).filter((category, index) => index < categories.length || category.name);
@@ -640,6 +652,20 @@ $("#manageGroupsButton").addEventListener("click", openGroupsSheet);
 $("#closeGroupsSheet").addEventListener("click", closeGroupsSheet);
 $("#groupsSheet").addEventListener("click", (event) => { if (event.target === event.currentTarget) closeGroupsSheet(); });
 $("#saveGroupsButton").addEventListener("click", saveGroups);
+$("#groupsList").addEventListener("click", (event) => {
+  const option = event.target.closest("[data-category-icon]");
+  if (!option) return;
+  const picker = option.closest(".category-icon-picker");
+  const icon = option.dataset.categoryIcon;
+  picker.querySelector("[data-group-emoji]").value = icon;
+  const trigger = picker.querySelector("summary");
+  trigger.textContent = icon;
+  picker.querySelectorAll("[data-category-icon]").forEach((button) => {
+    button.setAttribute("aria-pressed", String(button === option));
+  });
+  picker.open = false;
+  trigger.focus();
+});
 $("#addCategoryButton").addEventListener("click", () => {
   const list = $("#groupsList");
   const index = list.querySelectorAll("[data-category-row]").length;

@@ -50,7 +50,7 @@ bridge.useNamespace("guest", { expenses: [], categories: [{ name: "Food", emoji:
 let rows = [
   { querySelector: (selector) => selector.includes("group-name") ? { value: "Groceries" } : selector.includes("group-emoji") ? { value: "🛒" } : { checked: false } }
 ];
-sandbox.document.querySelector = (selector) => selector === "#groupsList" ? { querySelectorAll: () => rows } : element();
+sandbox.document.querySelector = (selector) => selector === "#groupsList" ? { ...element(), querySelectorAll: () => rows } : element();
 sandbox.__saveGroups();
 assert.deepEqual(JSON.parse(values.get("where-it-goes-import-rules-v1")), [{ merchantKey: "CAFE", category: "Groceries", updatedAt: 30 }]);
 bridge.commitImportBatch({ expenses: [{ ...valid, category: "Groceries" }] });

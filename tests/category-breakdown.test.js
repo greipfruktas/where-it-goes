@@ -35,7 +35,11 @@ const sandbox = {
 };
 
 vm.createContext(sandbox);
-vm.runInContext(`${source}\nthis.__test = { breakdownMarkup, categoryTotals, categoryWheelGradient, renameCategory, applyCategoryChanges, expensesForPeriod, periodLabel, emitPersonalMutation };`, sandbox);
+vm.runInContext(`${source}\nthis.__test = { breakdownMarkup, categoryTotals, categoryWheelGradient, renameCategory, applyCategoryChanges, expensesForPeriod, periodLabel, emitPersonalMutation, categoryEditRow };`, sandbox);
+const iconRow = sandbox.__test.categoryEditRow({ name: "Food", emoji: "text" }, 0);
+assert.match(iconRow, /<summary[^>]*>✨<\/summary>/);
+assert.match(iconRow, /type="hidden" data-group-emoji/);
+assert.match(iconRow, /data-category-icon="🥑"/);
 
 assert.equal(typeof sandbox.whereItGoesPersonalData.snapshot, "function");
 assert.equal(typeof sandbox.whereItGoesPersonalData.replaceSnapshot, "function");
