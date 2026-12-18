@@ -434,6 +434,7 @@ async function bootstrap() {
   const accountButton = document.querySelector("#personalAccountButton");
   const applySession = async (session) => {
     const user = session?.user;
+    globalThis.whereItGoesPersonalData?.usePeriodAccount?.(user?.id, client.auth);
     accountButton.classList.toggle("signed-in", Boolean(user));
     accountButton.textContent = user ? (user.user_metadata?.full_name || user.email || "A").slice(0, 1).toUpperCase() : "Sign in";
     accountButton.setAttribute("aria-label", user ? "Sign out" : "Sign in with Google");
