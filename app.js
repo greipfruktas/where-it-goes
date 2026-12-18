@@ -23,9 +23,29 @@ const labels = ["Must", "Work", "Family", "Treat", "Subscription"];
 let expenses = loadExpenses();
 let categories = loadCategories();
 let selectedMonth = monthKey(new Date());
-let periodMode = "month";
-let rangeStart = `${selectedMonth}-01`;
-let rangeEnd = endOfMonthString(selectedMonth);
+const PERIOD_KEY = "where-it-goes-period-v1";
+const savedPeriod = loadPeriod();
+let periodMode = savedPeriod?.mode ?? "month";
+let rangeStart = savedPeriod?.start ?? `${selectedMonth}-01`;
+let rangeEnd = savedPeriod?.end ?? endOfMonthString(selectedMonth);
+
+function loadPeriod() {
+  try {
+    const saved = JSON.parse(localStorage.getItem(PERIOD_KEY));
+    if (!["month", "range"].includes(saved?.mode)) return null;
+    for (const date of [saved.start, saved.end]) {
+      if (typeof date !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(date) ||
+          date.startsWith("0000") || new Date(date).toISOString().slice(0, 10) !== date) return null;
+    }
+    return saved;
+  } catch { return null; }
+}
+
+function savePeriod() {
+  try {
+    localStorage.setItem(PERIOD_KEY, JSON.stringify({ mode: periodMode, start: rangeStart, end: rangeEnd }));
+  } catch { /* Filtering still works when storage is unavailable. */ }
+}
 let selectedCategory = "Food";
 let selectedLabels = [];
 let selectedReimbursementPercent = 0;
@@ -744,18 +764,21 @@ $("#monthInput").addEventListener("change", (event) => { if (event.target.value)
 document.querySelectorAll("[data-period-mode]").forEach((button) => {
   button.addEventListener("click", () => {
     periodMode = button.dataset.periodMode;
+    savePeriod();
     render();
   });
 });
 function updateRangeStart(event) {
   if (!event.target.value) return;
   rangeStart = event.target.value;
+  savePeriod();
   render();
 }
 
 function updateRangeEnd(event) {
   if (!event.target.value) return;
   rangeEnd = event.target.value;
+  savePeriod();
   render();
 }
 
