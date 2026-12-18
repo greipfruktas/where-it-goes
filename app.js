@@ -29,23 +29,103 @@ let periodMode = savedPeriod?.mode ?? "month";
 let rangeStart = savedPeriod?.start ?? `${selectedMonth}-01`;
 let rangeEnd = savedPeriod?.end ?? endOfMonthString(selectedMonth);
 
-function loadPeriod() {
+function loadPeriod(key = PERIOD_KEY) {
   try {
-    const saved = JSON.parse(localStorage.getItem(PERIOD_KEY));
+    return validPeriod(JSON.parse(localStorage.getItem(key)));
+  } catch { return null; }
+}
+
+function validPeriod(saved) {
+  try {
     if (!["month", "range"].includes(saved?.mode)) return null;
     for (const date of [saved.start, saved.end]) {
       if (typeof date !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(date) ||
           date.startsWith("0000") || new Date(date).toISOString().slice(0, 10) !== date) return null;
     }
-    return saved;
+    return { mode: saved.mode, start: saved.start, end: saved.end };
   } catch { return null; }
 }
 
-function savePeriod() {
+let periodSession;
+const periodField = "where_it_goes_period_v1";
+
+function displayPeriod(period) {
+  periodMode = period?.mode ?? "month";
+  rangeStart = period?.start ?? `${selectedMonth}-01`;
+  rangeEnd = period?.end ?? endOfMonthString(selectedMonth);
+  render();
+}
+
+function cachePeriod(key, period, pending = false) {
   try {
-    localStorage.setItem(PERIOD_KEY, JSON.stringify({ mode: periodMode, start: rangeStart, end: rangeEnd }));
+    localStorage.setItem(key, JSON.stringify({ ...period, pending }));
   } catch { /* Filtering still works when storage is unavailable. */ }
 }
+
+function savePeriod() {
+  const period = validPeriod({ mode: periodMode, start: rangeStart, end: rangeEnd });
+  if (!period) return;
+  const session = periodSession;
+  if (!session) return cachePeriod(PERIOD_KEY, period);
+  session.pending = period;
+  cachePeriod(session.key, period, true);
+  clearTimeout(session.timer);
+  session.timer = setTimeout(() => syncPeriod(session), 400);
+}
+
+async function syncPeriod(session) {
+  if (!session || session !== periodSession || session.busy) return;
+  session.busy = true;
+  try {
+    const result = await session.auth.getUser();
+    const user = result.data?.user;
+    if (session !== periodSession || result.error || user?.id !== session.id) return;
+    const remote = validPeriod(user.user_metadata?.[periodField]);
+    if (!session.pending && remote) {
+      cachePeriod(session.key, remote);
+      if (remote.mode !== periodMode || remote.start !== rangeStart || remote.end !== rangeEnd) displayPeriod(remote);
+      return;
+    }
+    // Seed a new account only after confirming that it has no saved filter.
+    const period = session.pending || loadPeriod(session.key) || loadPeriod();
+    if (!period) return;
+    const saved = await session.auth.updateUser({ data: { [periodField]: period } });
+    if (session !== periodSession || saved.error || saved.data?.user?.id !== session.id) return;
+    if (session.pending && session.pending !== period) {
+      session.timer = setTimeout(() => syncPeriod(session), 400);
+      return;
+    }
+    session.pending = null;
+    cachePeriod(session.key, period);
+    displayPeriod(period);
+  } catch {
+    // Pending edits are retried on reconnect, tab activation or the next refresh.
+  } finally {
+    session.busy = false;
+  }
+}
+
+function usePeriodAccount(id, auth) {
+  if (periodSession?.id === id) return;
+  clearTimeout(periodSession?.timer);
+  clearInterval(periodSession?.refresh);
+  periodSession = null;
+  if (!id) return displayPeriod(loadPeriod());
+  const key = `${PERIOD_KEY}:${id}`;
+  const cached = loadPeriod(key);
+  const session = periodSession = { id, key, auth };
+  try {
+    if (JSON.parse(localStorage.getItem(key))?.pending) session.pending = cached;
+  } catch { /* Ignore damaged cache. */ }
+  displayPeriod(cached);
+  syncPeriod(session);
+  session.refresh = setInterval(() => {
+    if (!document.hidden) syncPeriod(session);
+  }, 60000);
+}
+
+window.addEventListener("online", () => syncPeriod(periodSession));
+document.addEventListener("visibilitychange", () => syncPeriod(periodSession));
 let selectedCategory = "Food";
 let selectedLabels = [];
 let selectedReimbursementPercent = 0;
@@ -190,6 +270,7 @@ function replacePersonalSnapshot(snapshot = {}) {
 }
 
 globalThis.whereItGoesPersonalData = {
+  usePeriodAccount,
   activeCategories: () => clonePersonalValue(activeCategories()),
   snapshot: personalSnapshot,
   replaceSnapshot: replacePersonalSnapshot,
